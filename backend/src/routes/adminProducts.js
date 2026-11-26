@@ -11,6 +11,8 @@ router.use(requireAdmin);
 
 const courseIds = ["LEVEL_1", "LEVEL_2", "COURSE_PACKAGE"];
 
+const softwareIds = ["SOFTWARE", "SHORT_TERM_BREAKOUT"];
+
 const courseUpdateSchema = z.object({
   name: z.string().trim().min(2).max(150).optional(),
   description: z.string().max(3000).optional(),
@@ -37,12 +39,18 @@ router.get("/", async (req, res, next) => {
       Course.find({ business: "TRILLION_TRADING" })
         .sort({ productId: 1 })
         .lean(),
-      Software.find({ business: "TRILLION_TRADING" }).lean(),
+
+      Software.find({ business: "TRILLION_TRADING" })
+        .sort({ productId: 1 })
+        .lean(),
     ]);
 
     res.json({
       success: true,
-      products: { courses, software },
+      products: {
+        courses,
+        software,
+      },
     });
   } catch (error) {
     next(error);
@@ -52,7 +60,9 @@ router.get("/", async (req, res, next) => {
 // PATCH /api/admin/products/courses/:productId
 router.patch("/courses/:productId", async (req, res, next) => {
   try {
-    if (!courseIds.includes(req.params.productId)) {
+    const productId = req.params.productId;
+
+    if (!courseIds.includes(productId)) {
       return res.status(400).json({
         success: false,
         message: "Invalid course product ID.",
@@ -71,11 +81,16 @@ router.patch("/courses/:productId", async (req, res, next) => {
 
     const course = await Course.findOneAndUpdate(
       {
-        productId: req.params.productId,
+        productId,
         business: "TRILLION_TRADING",
       },
-      { $set: parsed.data },
-      { new: true, runValidators: true }
+      {
+        $set: parsed.data,
+      },
+      {
+        new: true,
+        runValidators: true,
+      }
     );
 
     if (!course) {
@@ -85,24 +100,25 @@ router.patch("/courses/:productId", async (req, res, next) => {
       });
     }
 
-    res.json({ success: true, course });
+    res.json({
+      success: true,
+      course,
+    });
   } catch (error) {
     next(error);
   }
 });
 
-// PATCH /api/admin/products/software/SOFTWARE
+// PATCH /api/admin/products/software/:productId
 router.patch("/software/:productId", async (req, res, next) => {
   try {
-    if (
-  !["SOFTWARE", "SHORT_TERM_BREAKOUT"].includes(
-    req.params.productId
-  )
-) {
-  return res.status(400).json({
-    success: false,
-    message: "Invalid software product ID.",
-  });
+    const productId = req.params.productId;
+
+    if (!softwareIds.includes(productId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid software product ID.",
+      });
     }
 
     const parsed = softwareUpdateSchema.safeParse(req.body);
@@ -115,40 +131,50 @@ router.patch("/software/:productId", async (req, res, next) => {
       });
     }
 
-await Software.findOneAndUpdate(
-  {
-    business: "TRILLION_TRADING",
-    productId: "SHORT_TERM_BREAKOUT",
-  },
-  {
-    $setOnInsert: {
-      name: "Short-Term Breakout Screener Access",
-      price: 999,
-      description:
-        "Access to the Short-Term Breakout stock screener.",
-      features: [
-        "Short-Term Breakout screener access",
-        "External Chartink screener link",
-      ],
-      active: true,
-      trialDays: 0,
-    },
-  },
-  {
-    upsert: true,
-    new: true,
-    runValidators: true,
-  }
-);
+    const defaults =
+      productId === "SOFTWARE"
+        ? {
+            name: "BUY & SELL Software",
+            price: 9999,
+            description: "",
+            features: [],
+            active: true,
+            trialDays: 3,
+          }
+        : {
+            name: "Short-Term Breakout Screener Access",
+            price: 999,
+            description:
+              "Access to the Short-Term Breakout stock screener.",
+            features: [
+              "Short-Term Breakout screener access",
+              "External Chartink screener link",
+            ],
+            active: true,
+            trialDays: 0,
+          };
 
-    if (!software) {
-      return res.status(404).json({
-        success: false,
-        message: "Software not found. Seed the default products first.",
-      });
-    }
+    const software = await Software.findOneAndUpdate(
+      {
+        business: "TRILLION_TRADING",
+        productId,
+      },
+      {
+        $set: parsed.data,
+        $setOnInsert: defaults,
+      },
+      {
+        upsert: true,
+        new: true,
+        runValidators: true,
+        setDefaultsOnInsert: true,
+      }
+    );
 
-    res.json({ success: true, software });
+    res.json({
+      success: true,
+      software,
+    });
   } catch (error) {
     next(error);
   }
