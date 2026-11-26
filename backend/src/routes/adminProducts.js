@@ -32,15 +32,42 @@ const softwareUpdateSchema = z.object({
   active: z.boolean().optional(),
 }).strict();
 
+
 // GET /api/admin/products
 router.get("/", async (req, res, next) => {
   try {
+    // Create default Trillion Software if it does not exist
+    await Software.updateOne(
+      {
+        business: "TRILLION_TRADING",
+        productId: "SOFTWARE",
+      },
+      {
+        $setOnInsert: {
+          name: "BUY & SELL Software",
+          price: 9999,
+          trialDays: 3,
+          description: "BUY & SELL Software",
+          features: [],
+          active: true,
+        },
+      },
+      {
+        upsert: true,
+        runValidators: true,
+      }
+    );
+
     const [courses, software] = await Promise.all([
-      Course.find({ business: "TRILLION_TRADING" })
+      Course.find({
+        business: "TRILLION_TRADING",
+      })
         .sort({ productId: 1 })
         .lean(),
 
-      Software.find({ business: "TRILLION_TRADING" })
+      Software.find({
+        business: "TRILLION_TRADING",
+      })
         .sort({ productId: 1 })
         .lean(),
     ]);
